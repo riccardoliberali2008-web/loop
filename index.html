@@ -101,13 +101,13 @@ const aac=buf=>{const v=new DataView(buf),u=new Uint8Array(buf),tag=o=>String.fr
  return new Blob(out).arrayBuffer()};
 const decode=async b=>{try{return await native(b)}catch(x){try{return await native(await aac(b))}catch(y){throw Error((x&&x.message||x&&x.name||'errore')+' / '+y.message)}}};
 /* prepara il giro (b) e, in b.head, l'entrata: dall'inizio del brano fino alla fine del primo giro */
-const cutLoop=(buf,a,L,ready)=>{const s=buf.sampleRate,C=buf.numberOfChannels,i=Math.round(a*s),n=Math.min(Math.round(L*s),buf.length-i),x=ready?0:Math.max(0,Math.min(Math.round(X*s),buf.length-i-n)),o=ac().createBuffer(C,n,s);
+const cutLoop=(buf,a,L,ready,on)=>{const s=buf.sampleRate,C=buf.numberOfChannels;if(on){const h=buf.getChannelData(0);let k=0;while(k<h.length&&Math.abs(h[k])<=.03)k++;const d=k/s-on;if(d>.004&&d<.08)a+=d}const i=Math.round(a*s),n=Math.min(Math.round(L*s),buf.length-i),x=ready?0:Math.max(0,Math.min(Math.round(X*s),buf.length-i-n)),o=ac().createBuffer(C,n,s);
  let z=Math.max(0,i-14*s|0);const f=buf.getChannelData(0);while(z<i&&Math.abs(f[z])<.004)z++;if(i-z<.4*s)z=i;const F=Math.min(Math.round(2.5*s),i-z+n);o.head=[];
  for(let c=0;c<C;c++){const d=buf.getChannelData(c),e=o.getChannelData(c);e.set(d.subarray(i,i+n));let pq=0,pp=1e-9,qq=1e-9;for(let k=0;k<x;k++){const p=d[i+n+k],q=d[i+k];pq+=p*q;pp+=p*p;qq+=q*q}const R=Math.max(0,pq/Math.sqrt(pp*qq));
   for(let k=0;k<x;k++){const t=k/x*Math.PI/2,g=Math.cos(t),h=Math.sin(t);e[k]=(d[i+n+k]*g+d[i+k]*h)/Math.sqrt(1+2*R*g*h)}
-  const w=d.slice(z,i+n);for(let k=0;k<F;k++)w[k]*=Math.sin(k/F*Math.PI/2)**2;o.head.push(w)}
+  if(ready){const q=Math.round(.003*s);for(let k=0;k<q;k++){e[k]*=k/q;e[n-1-k]*=k/q}}const w=d.slice(z,i+n);if(ready){const q=Math.round(.003*s);for(let k=0;k<q;k++)w[w.length-1-k]*=k/q}for(let k=0;k<F;k++)w[k]*=Math.sin(k/F*Math.PI/2)**2;o.head.push(w)}
  o.I=(i-z)/s;return o};
-const load=async l=>{if(!cache.has(l.id)){const raw=l.url?await(await fetch(l.url)).arrayBuffer():l.data;cache.set(l.id,cutLoop(await decode(raw),l.a,l.L,l.pronta))}return cache.get(l.id)};
+const load=async l=>{if(!cache.has(l.id)){const raw=l.url?await(await fetch(l.url)).arrayBuffer():l.data;cache.set(l.id,cutLoop(await decode(raw),l.a,l.L,l.pronta,l.on))}return cache.get(l.id)};
 const lev=(d,n)=>{const w=d.length/n,o=[];for(let i=0;i<n;i++){let s=0,c=0;for(let k=i*w|0;k<(i+1)*w;k+=8){s+=d[k]*d[k];c++}o.push(Math.sqrt(s/c))}return o};
 const mkPeaks=(b,n)=>{const o=lev(b.getChannelData(0),n),m=Math.max(...o)||1;return o.map(v=>v/m)};
 /* il lettore usa un file audio vero, lungo circa tre minuti e ripetuto: il telefono lo tratta come musica */
@@ -203,15 +203,16 @@ $('wave').onpointerdown=e=>{const t=at(e);h=Math.abs(t-draft.a)<Math.abs(t-draft
 $('try').onclick=()=>src?stop():start(cutLoop(draft.buf,draft.a,draft.L));
 $('snap').onclick=async()=>{const d=draft;stop();$('snap').disabled=true;d.E=d.E||await bands(d.buf);const a=Math.round(d.a*100),L=Math.round(d.L*100),r=best(d.E,d.E[0].length,a-12,a+12,Math.max(100,L-40),L+40,2);$('snap').disabled=false;if(draft!==d)return;if(r[0]>-9){d.a=r[1]/100;d.L=r[2]/100;vals()}start(cutLoop(d.buf,d.a,d.L))};
 $('cancel').onclick=close;
-$('save').onclick=async()=>{const d=draft,l=d.l;rm=false;l.name=$('nm').value.trim()||'Senza nome';if(Math.abs(l.a-d.a)>.005||Math.abs(l.L-d.L)>.005)delete l.pronta;l.a=d.a;l.L=d.L;cache.delete(l.id);unlock();if(!mine.includes(l))mine.unshift(l);close();pick(l,true);
+$('save').onclick=async()=>{const d=draft,l=d.l;rm=false;l.name=$('nm').value.trim()||'Senza nome';if(Math.abs(l.a-d.a)>.005||Math.abs(l.L-d.L)>.005){delete l.pronta;delete l.on}l.a=d.a;l.L=d.L;cache.delete(l.id);unlock();if(!mine.includes(l))mine.unshift(l);close();pick(l,true);
  try{await tx('readwrite',s=>s.put(l));try{navigator.storage?.persist?.()}catch{}say('')}catch{say('Il telefono non mi lascia salvare: questo loop resta finché tieni aperta la pagina.')}};
 /* pacchetto di canzoni gia' tagliate (zip senza compressione, con elenco.json) */
 const unzip=b=>{const v=new DataView(b),u=new Uint8Array(b),T=new TextDecoder(),o={};let e=u.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('pacchetto rovinato');let p=v.getUint32(e+16,true);for(let n=v.getUint16(e+10,true);n--;){const m=v.getUint16(p+10,true),z=v.getUint32(p+20,true),l=v.getUint16(p+28,true),h=v.getUint32(p+42,true),k=T.decode(u.subarray(p+46,p+46+l)),d=h+30+v.getUint16(h+26,true)+v.getUint16(h+28,true);if(m)throw Error('pacchetto compresso');o[k]=b.slice(d,d+z);p+=46+l+v.getUint16(p+30,true)+v.getUint16(p+32,true)}return o};
 const pack=async b=>{const f=unzip(b);if(!f['elenco.json'])throw Error('nel file zip non ci sono canzoni preparate');const L=JSON.parse(new TextDecoder().decode(f['elenco.json'])),out=[];let kept=true,o=mine.reduce((m,l)=>Math.max(m,l.o??-1),-1);
- for(const x of L){if(!f[x.file])continue;const old=mine.find(m=>m.id===x.id),l={id:x.id,name:String(x.name).slice(0,60),a:+x.a,L:+x.L,pronta:x.pronta?1:0,data:f[x.file],o:old?old.o:++o};mine=mine.filter(m=>m.id!==l.id);mine.push(l);cache.delete(l.id);out.push(l);try{await tx('readwrite',s=>s.put(l))}catch{kept=false}}mine.sort(ord);return{out,kept}};
-const cut=async buf=>{const D=buf.duration;let a=0,L=Math.min(D,20);if(D>90)return{a,L};L=D;
- try{const E=await bands(buf),end=musicEnd(E);L=end/100;if(end>800){const t=E[0].map((v,i)=>v+E[1][i]+E[2][i]),m=[...t].sort((x,y)=>x-y)[t.length>>1];let q0=0;while(q0<end/3&&Math.max(...t.slice(q0,q0+50))<m)q0+=10;
- const r=best(E,end,q0+50,end,Math.max(600,end*.36|0),end-110,6,beat(E,q0,end));if(r[0]>-9){const q=best(E,end,r[1]-6,r[1]+6,r[2]-3,r[2]+3,1);if(q[0]>-9){a=q[1]/100;L=q[2]/100}}}}catch{}return{a,L}};
+ for(const x of L){if(!f[x.file])continue;const old=mine.find(m=>m.id===x.id),l={id:x.id,name:String(x.name).slice(0,60),a:+x.a,L:+x.L,pronta:x.pronta?1:0,on:+x.on||0,data:f[x.file],o:old?old.o:++o};mine=mine.filter(m=>m.id!==l.id);mine.push(l);cache.delete(l.id);out.push(l);try{await tx('readwrite',s=>s.put(l))}catch{kept=false}}mine.sort(ord);return{out,kept}};
+const cut=async buf=>{const D=buf.duration;if(D>300)return{a:0,L:60,pronta:1};const s=buf.sampleRate,f=buf.getChannelData(0),h=s*.01|0,m=f.length/h|0,e=new Float32Array(m);for(let i=0;i<m;i++){let v=0;for(let k=i*h;k<(i+1)*h;k++)v+=f[k]*f[k];e[i]=Math.sqrt(v/h)}
+ const M=[...e].filter(v=>v>.002).sort((a,b)=>a-b),md=M[M.length>>1]||0,av=(a,b)=>{let v=0;for(let k=a;k<b;k++)v+=e[k];return v/(b-a)};let J=m;
+ for(let i=Math.max(201,m-450);i<m-30;i++){const p=av(i-6,i-1),q=av(i,i+15);if(p<.75*md&&q>1.7*md&&q>4*p&&av(i,i+30)>.13){J=i-1;break}}
+ let b=J,a=0;while(b>100&&e[b-1]<.0025)b--;while(a<b-100&&e[a]<.0015)a++;return{a:a*h/s,L:(b-a)*h/s,pronta:1}};
 $('file').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;stop();const bad=[];let done=0,first=null,kept=true;
  for(const f of fs){say(fs.length>1?`Preparo la canzone ${done+bad.length+1} di ${fs.length}…`:'Preparo la canzone…');
   try{if(f.size>150e6)throw Error('file troppo grande');const data=await(f.arrayBuffer?f.arrayBuffer():new Response(f).arrayBuffer()),is=new Uint8Array(data,0,Math.min(4,data.byteLength)),zip=is[0]===80&&is[1]===75;if(zip){const k=await pack(data);done+=k.out.length;first=k.out[0]||first;if(!k.kept)kept=false;continue}const buf=await decode(data);if(buf.duration<2)throw Error('troppo corto');
@@ -225,10 +226,10 @@ el.onplaying=()=>{ui();if(live())requestAnimationFrame(frame)};el.onpause=ui;
 try{navigator.mediaSession.setActionHandler('play',()=>play());navigator.mediaSession.setActionHandler('pause',()=>stop())}catch{}
 $('speed').onclick=e=>{const r=+e.target.dataset.r;if(!r)return;tick();rate=r;if(src)src.playbackRate.value=r;speed();ui()};
 const home=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true,ios=/iPhone|iPad/.test(navigator.userAgent);let pronta=false;
-const info=()=>{$('info').textContent=!home&&ios?'Prima di aggiungere le canzoni: tocca Condividi, poi “Aggiungi alla schermata Home”, e apri l’app dall’icona nuova. Le canzoni che carichi qui nel browser non passano nell’icona.':!mine.length?'Tocca “Aggiungi” e scegli il file Canzoni.zip, oppure un video dalla galleria.':(pronta?'Pronta: funziona anche senza internet. ':'')+'Le canzoni restano solo su questo telefono.'};
+const info=()=>{$('info').textContent=!home&&ios?'Prima di aggiungere le canzoni: tocca Condividi, poi “Aggiungi alla schermata Home”, e apri l’app dall’icona nuova. Le canzoni che carichi qui nel browser non passano nell’icona.':!mine.length?'Tocca “Aggiungi” e scegli il file delle canzoni, oppure un video dalla galleria.':(pronta?'Pronta: funziona anche senza internet. ':'')+'Le canzoni restano solo su questo telefono.'};
 if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>{pronta=true;info()});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!live()&&!src&&!draft)location.reload()})}
 addEventListener('resize',()=>draft?wave():ring());
-window.__el=el;window.__t=()=>({L0:cur&&cache.get(cur.id)?.duration,draft:draft&&{a:draft.a,L:draft.L},cur:cur&&cur.name,on:!!src||live(),web:!!src,t:el.currentTime,d:el.duration,rate:el.playbackRate,I:cur&&cache.get(cur.id)?.I,pos,n:mine.length});
+window.__el=el;window.__t=()=>({L0:cur&&cache.get(cur.id)?.duration,mine:mine.map(m=>[m.name,m.a,m.L]),draft:draft&&{a:draft.a,L:draft.L},cur:cur&&cur.name,on:!!src||live(),web:!!src,t:el.currentTime,d:el.duration,rate:el.playbackRate,I:cur&&cache.get(cur.id)?.I,pos,n:mine.length});
 (async()=>{ui();try{mine=(await tx('readonly',s=>s.getAll())).sort(ord)}catch{}const n=all()[0];n?pick(n,false):empty()})();
 }
 </script></body></html>
