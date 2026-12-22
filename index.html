@@ -70,7 +70,7 @@ li .del{background:var(--up);color:var(--ink);padding:8px 16px;margin-left:12px}
 .note{color:var(--dim);font-size:15px}
 </style>
 <section><ul id="list"></ul>
-<div class="row" style="padding:18px 0 6px"><button id="rm" aria-pressed="false">Togli canzoni</button><button id="back" hidden>Rimetti quelle tolte</button></div>
+<div class="row" style="padding:18px 0 6px"><button id="rm" aria-pressed="false">Togli canzoni</button><button id="copy" hidden>Salva una copia</button><button id="back" hidden>Rimetti quelle tolte</button></div>
 <p class="note" id="info"></p></section>
 </div></main>
 <script>
@@ -121,14 +121,18 @@ const live=()=>real&&!el.paused;
 /* poco prima della fine del file torna indietro di giri interi, cosi' l'entrata si sente solo quando fai partire tu */
 el.ontimeupdate=()=>{const b=cur&&cache.get(cur.id),E=el.duration;if(!live()||!b||!(E>0)||el.currentTime<E-3)return;const m=Math.floor((el.currentTime-b.I-b.duration)/b.duration);if(m>0)el.currentTime-=m*b.duration};
 const play=async()=>{speed();if(el.paused&&el.currentTime>0)el.currentTime=0;try{await el.play()}catch(e){if(e.name!=='AbortError'&&cur&&cache.has(cur.id)&&!live())start(cache.get(cur.id))}
- try{navigator.mediaSession.metadata=new MediaMetadata({title:cur.name,artist:'I miei loop'})}catch{}};
+ try{navigator.mediaSession.metadata=new MediaMetadata({title:cur.name,artist:'I miei loop',artwork:[{src:new URL('icona-512.png',document.baseURI).href,sizes:'512x512',type:'image/png'}]});navigator.mediaSession.playbackState='playing'}catch{}};
 const stop=()=>{if(real)el.pause();if(src){tick();try{src.stop()}catch{}src=null}ui()};
 const start=(b,from=0)=>{ac().resume();if(src)try{src.stop()}catch{}src=ctx.createBufferSource();src.buffer=b;src.loop=true;src.playbackRate.value=rate;gain.gain.cancelScheduledValues(0);gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(1,ctx.currentTime+(draft?.4:2.5));src.connect(gain);src.start(0,from%b.duration);pos=from%b.duration;last=ctx.currentTime;ui();requestAnimationFrame(frame)};
 const tick=()=>{const b=cur&&cache.get(cur.id);if(live()&&b&&!draft){pos=el.currentTime-b.I;if(pos>=0)pos%=b.duration;return}if(src){const n=ctx.currentTime;pos=(pos+(n-last)*rate)%src.buffer.duration;last=n}};
 const ui=()=>{const on=(!!src||live())&&!draft;$('ico').setAttribute('d',on?'M5 3h5v18H5zM14 3h5v18h-5z':'M7 3l14 9-14 9z');$('go').setAttribute('aria-label',on?'Ferma':'Ascolta');$('try').textContent=src&&draft?'Ferma':'Ascolta';
  document.querySelectorAll('#speed button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===rate))};
 const pick=async(l,play_)=>{const me=++turn;stop();if(play_)unlock();cur=l;pos=0;$('name').textContent=l.name;list();
- try{const b=await load(l);if(me!==turn)return;{const n=Math.round(b.duration*14),p=lev(b.getChannelData(0),n),q=Math.round(b.I*14),h=b.head[0],u=q?lev(h.subarray(0,h.length-b.length),q):[],m=Math.max(...p)||1;peaks=p.map(v=>v/m);pre=u.map(v=>Math.min(1,v/m))}pos=-b.I;arm(b);ring();if(play_)play()}catch{if(me===turn)say('Non riesco ad aprire questo loop. Ricarica la pagina e riprova.')}};
+ try{const b=await load(l);if(me!==turn)return;{const n=Math.round(b.duration*14),p=lev(b.getChannelData(0),n),q=Math.round(b.I*14),h=b.head[0],u=q?lev(h.subarray(0,h.length-b.length),q):[],m=Math.max(...p)||1;peaks=p.map(v=>v/m);pre=u.map(v=>Math.min(1,v/m))}pos=-b.I;arm(b);ring();if(play_)play();ready()}catch{if(me===turn)say('Non riesco ad aprire questo loop. Ricarica la pagina e riprova.')}};
+/* canzone accanto nella lista; le vicine sono gia' pronte, le altre si liberano per non pesare sul telefono */
+const near=d=>{const A=all(),i=cur?A.findIndex(l=>l.id===cur.id):-1;return A.length?A[(i+d+A.length)%A.length]:null};
+const go=d=>{const n=near(d);if(n&&!draft)pick(n,true)};
+let warm=0;const ready=()=>{clearTimeout(warm);warm=setTimeout(async()=>{const k=[cur,near(1),near(-1)].filter(Boolean);for(const id of[...cache.keys()])if(!k.some(l=>l.id===id))cache.delete(id);for(const l of k)try{await load(l)}catch{}},1500)};
 /* disegni */
 const fit=c=>{const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;const g=c.getContext('2d');g.scale(d,d);return[g,r.width,r.height]};
 /* stella cromata: un quinto di forma, ripetuto; vera 3D, riflette uno studio finto */
@@ -180,7 +184,7 @@ const drop=async l=>{if(!l.url&&ask!==l.id){ask=l.id;list();return}ask=null;if(l
 const list=()=>{const u=$('list'),A=all();u.textContent='';for(const l of A){const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('b'),i=document.createElement('i');li.className=cur&&cur.id===l.id?'on':'';b.className='pick';n.textContent=l.name;i.textContent=sec(l.L);b.append(n,i);b.onclick=()=>pick(l,true);li.append(b);
  const mini=(t,f,k)=>{const x=document.createElement('button');x.className='mini'+(k?' '+k:'');x.textContent=t;x.setAttribute('aria-label',t+' '+l.name);x.onclick=f;li.append(x)};
  if(rm)mini(ask===l.id?'Sicuro?':'Togli',()=>drop(l),'del');else if(!l.url)mini('Modifica',()=>edit(l));u.append(li)}
- if(!A.length)rm=false;$('rm').textContent=rm?'Fatto':'Togli canzoni';$('rm').setAttribute('aria-pressed',rm);$('rm').hidden=!A.length&&!rm;$('back').hidden=!off.length;info()};
+ if(!A.length)rm=false;$('rm').textContent=rm?'Fatto':'Togli canzoni';$('rm').setAttribute('aria-pressed',rm);$('rm').hidden=!A.length&&!rm;$('back').hidden=!off.length;$('copy').hidden=!mine.length||rm;info()};
 $('rm').onclick=()=>{rm=!rm;ask=null;list()};
 $('back').onclick=()=>{off=[];keep();rm=false;cur?list():pick(all()[0],false)};
 /* trova il giro: confronta l'andamento del volume in tre bande */
@@ -209,6 +213,17 @@ $('save').onclick=async()=>{const d=draft,l=d.l;rm=false;l.name=$('nm').value.tr
 const unzip=b=>{const v=new DataView(b),u=new Uint8Array(b),T=new TextDecoder(),o={};let e=u.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('pacchetto rovinato');let p=v.getUint32(e+16,true);for(let n=v.getUint16(e+10,true);n--;){const m=v.getUint16(p+10,true),z=v.getUint32(p+20,true),l=v.getUint16(p+28,true),h=v.getUint32(p+42,true),k=T.decode(u.subarray(p+46,p+46+l)),d=h+30+v.getUint16(h+26,true)+v.getUint16(h+28,true);if(m)throw Error('pacchetto compresso');o[k]=b.slice(d,d+z);p+=46+l+v.getUint16(p+30,true)+v.getUint16(p+32,true)}return o};
 const pack=async b=>{const f=unzip(b);if(!f['elenco.json'])throw Error('nel file zip non ci sono canzoni preparate');const L=JSON.parse(new TextDecoder().decode(f['elenco.json'])),out=[];let kept=true,o=mine.reduce((m,l)=>Math.max(m,l.o??-1),-1);
  for(const x of L){if(!f[x.file])continue;const old=mine.find(m=>m.id===x.id),l={id:x.id,name:String(x.name).slice(0,60),a:+x.a,L:+x.L,pronta:x.pronta?1:0,on:+x.on||0,data:f[x.file],o:old?old.o:++o};mine=mine.filter(m=>m.id!==l.id);mine.push(l);cache.delete(l.id);out.push(l);try{await tx('readwrite',s=>s.put(l))}catch{kept=false}}mine.sort(ord);return{out,kept}};
+/* copia di sicurezza: tutte le canzoni in un file zip, da ricaricare con Aggiungi */
+const CT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+const zip=F=>{const E=new TextEncoder(),P=[],D=[];let off=0,dn=0;for(const[n,b]of F){const k=E.encode(n),u=new Uint8Array(b),c=crc(u),h=new DataView(new ArrayBuffer(30)),d=new DataView(new ArrayBuffer(46));
+ h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,2048,true);h.setUint16(12,33,true);h.setUint32(14,c,true);h.setUint32(18,u.length,true);h.setUint32(22,u.length,true);h.setUint16(26,k.length,true);P.push(h,k,u);
+ d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(8,2048,true);d.setUint16(14,33,true);d.setUint32(16,c,true);d.setUint32(20,u.length,true);d.setUint32(24,u.length,true);d.setUint16(28,k.length,true);d.setUint32(42,off,true);D.push(d,k);off+=30+k.length+u.length;dn+=46+k.length}
+ const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,F.length,true);e.setUint16(10,F.length,true);e.setUint32(12,dn,true);e.setUint32(16,off,true);return new Blob([...P,...D,e],{type:'application/zip'})};
+$('copy').onclick=async()=>{const t=new Date(),n='Copia loop '+t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')+'.zip',L=mine.map(l=>({id:l.id,name:l.name,file:l.id+'.dat',a:l.a,L:l.L,pronta:l.pronta?1:0,on:l.on||0}));
+ const b=zip([['elenco.json',new TextEncoder().encode(JSON.stringify(L))],...mine.map(l=>[l.id+'.dat',l.data])]),f=new File([b],n,{type:'application/zip'});
+ try{if(ios&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(x){if(x.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('Copia pronta: '+n+'. Per rimetterla, tocca Aggiungi e scegli quel file.')};
 const cut=async buf=>{const D=buf.duration;if(D>300)return{a:0,L:60,pronta:1};const s=buf.sampleRate,f=buf.getChannelData(0),h=s*.01|0,m=f.length/h|0,e=new Float32Array(m);for(let i=0;i<m;i++){let v=0;for(let k=i*h;k<(i+1)*h;k++)v+=f[k]*f[k];e[i]=Math.sqrt(v/h)}
  const M=[...e].filter(v=>v>.002).sort((a,b)=>a-b),md=M[M.length>>1]||0,av=(a,b)=>{let v=0;for(let k=a;k<b;k++)v+=e[k];return v/(b-a)};let J=m;
  for(let i=Math.max(201,m-450);i<m-30;i++){const p=av(i-6,i-1),q=av(i,i+15);if(p<.75*md&&q>1.7*md&&q>4*p&&av(i,i+30)>.13){J=i-1;break}}
@@ -222,8 +237,8 @@ $('file').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;s
  e.target.value='';if(first)await pick(first,false);
  say((done?(done>1?'Aggiunte '+done+' canzoni.':'Canzone aggiunta.')+' Tocca la stella per ascoltarla.':'')+(kept?'':' Il telefono non mi lascia salvarle: restano finché tieni aperta la pagina.')+(bad.length?' Non aggiunta: '+bad.join('; ')+'.':''))};
 $('go').onclick=()=>{if(src||live())stop();else if(cur){if(real&&cache.has(cur.id)){ok=true;play()}else pick(cur,true)}};
-el.onplaying=()=>{ui();if(live())requestAnimationFrame(frame)};el.onpause=ui;
-try{navigator.mediaSession.setActionHandler('play',()=>play());navigator.mediaSession.setActionHandler('pause',()=>stop())}catch{}
+el.onplaying=()=>{ui();if(live())requestAnimationFrame(frame)};el.onpause=()=>{ui();try{if(real&&navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch{}};
+try{navigator.mediaSession.setActionHandler('play',()=>play());navigator.mediaSession.setActionHandler('pause',()=>stop());navigator.mediaSession.setActionHandler('nexttrack',()=>go(1));navigator.mediaSession.setActionHandler('previoustrack',()=>go(-1))}catch{}
 $('speed').onclick=e=>{const r=+e.target.dataset.r;if(!r)return;tick();rate=r;if(src)src.playbackRate.value=r;speed();ui()};
 const home=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true,ios=/iPhone|iPad/.test(navigator.userAgent);let pronta=false;
 const info=()=>{$('info').textContent=!home&&ios?'Prima di aggiungere le canzoni: tocca Condividi, poi “Aggiungi alla schermata Home”, e apri l’app dall’icona nuova. Le canzoni che carichi qui nel browser non passano nell’icona.':!mine.length?'Tocca “Aggiungi” e scegli il file delle canzoni, oppure un video dalla galleria.':(pronta?'Pronta: funziona anche senza internet. ':'')+'Le canzoni restano solo su questo telefono.'};
