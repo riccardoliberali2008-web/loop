@@ -201,11 +201,11 @@ addEventListener('pointerdown',()=>{const c=calmo();seen=performance.now();if(c)
 /* elenco */
 const ord=(a,b)=>(a.o??-1)-(b.o??-1)||(a.id<b.id?1:-1);let off=[],rm=false;try{off=JSON.parse(localStorage.getItem('tolte'))||[]}catch{}
 const keep=()=>{try{localStorage.setItem('tolte',JSON.stringify(off))}catch{}};
-/* titolo pulito e autore; la lista e' sempre in ordine alfabetico */
+/* titolo pulito e autore; la lista e' in ordine di autore, poi di titolo; senza autore in fondo */
 const AUT={'can’t feel my face':'The Weeknd','mirrors':'Justin Timberlake','legendary lovers':'Katy Perry','cinnamon girl':'Lana Del Rey','music to watch boys to':'Lana Del Rey','white mustang':'Lana Del Rey','streets':'Doja Cat','montagem ritmo astral':'M4GN','one of the girls':'The Weeknd, JENNIE, Lily-Rose Depp','good for you x one of the girls':'Selena Gomez, The Weeknd','confident':'Justin Bieber'};
 const tidy=l=>{const n=l.name.replace(/\s*\((lenta|veloce|slowed|sped up)\)\s*$/i,'')||l.name,a=l.autore??AUT[n.toLowerCase().replace(/'/g,'’')],c=n!==l.name||(a!==undefined&&a!==l.autore);l.name=n;if(a!==undefined)l.autore=a;return c};
 base.forEach(tidy);const abc=new Intl.Collator('it',{sensitivity:'base',numeric:true});
-const all=()=>[...mine,...base.filter(l=>!off.includes(l.id))].sort((a,b)=>abc.compare(a.name,b.name)||(a.id<b.id?-1:1));
+const all=()=>[...mine,...base.filter(l=>!off.includes(l.id))].sort((a,b)=>!a.autore-!b.autore||abc.compare(a.autore||'',b.autore||'')||abc.compare(a.name,b.name)||(a.id<b.id?-1:1));
 const who=l=>{$('name').textContent=$('tn').textContent=l?l.name:'Nessuna canzone';$('by').textContent=$('tb').textContent=l&&l.autore||''};
 const empty=()=>{turn++;stop();cur=null;peaks=[];pre=[];pos=0;who(null);list();ring()};
 const drop=async l=>{if(!l.url&&ask!==l.id){ask=l.id;list();return}ask=null;if(l.url){off.push(l.id);keep()}else{mine=mine.filter(m=>m!==l);try{await tx('readwrite',s=>s.delete(l.id))}catch{}}cache.delete(l.id);if(cur===l){const n=all()[0];n?pick(n,false):empty()}else list()};
