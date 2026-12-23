@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><title>I miei loop</title>
 <meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#7a050e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Loop"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icona-180.png"><link rel="icon" href="icona-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#cc0014"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Loop"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="stella-rossa-180.png"><link rel="icon" href="stella-rossa-192.png">
 
 <style>
 @font-face{font-family:Unbounded;src:url(unbounded.woff2) format('woff2');font-weight:200 900;font-display:swap}@font-face{font-family:Outfit;src:url(outfit.woff2) format('woff2');font-weight:100 900;font-display:swap}
-:root{color-scheme:light;--bg:#ffffff;--up:#f3eaea;--ink:#6d030b;--dim:#8d5a5e;--red:#8a0710;--on:#8a0710;--line:#eed9da}
+:root{color-scheme:light;--bg:#ffffff;--up:#fbe9ea;--ink:#b3000f;--dim:#a8555c;--red:#cc0014;--on:#cc0014;--line:#f4d3d6}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Outfit,Helvetica,sans-serif;overflow-x:clip}
 main{position:relative;max-width:1040px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(64px + env(safe-area-inset-bottom))}
-body::before{content:'';position:fixed;z-index:5;inset:0 0 auto;height:env(safe-area-inset-top);background:#7a050e}
+body::before{content:'';position:fixed;z-index:5;inset:0 0 auto;height:env(safe-area-inset-top);background:#cc0014}
 h1,h2{font-family:Unbounded,Outfit,Helvetica,sans-serif;font-weight:500;line-height:1.12;margin:0}
 button,.add{font:inherit;font-weight:600;color:inherit;background:var(--up);border:0;border-radius:999px;min-height:44px;padding:10px 18px;cursor:pointer}
 button:focus-visible,input:focus-visible,.add:focus-within{outline:3px solid var(--red);outline-offset:3px}
-.hot{background:linear-gradient(165deg,#b3101c,#7a050d 60%,#5c0208);color:#ffffff}
+.hot{background:linear-gradient(165deg,#f0162a,#cc0014 55%,#a8000f);color:#ffffff}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body><main>
@@ -25,7 +25,7 @@ button:focus-visible,input:focus-visible,.add:focus-within{outline:3px solid var
 .ring canvas{position:absolute;inset:0;width:100%;height:100%}
 #stella.ferma{background:url(stella.png) center/62% no-repeat}
 #go{position:absolute;inset:18%;padding:0;background:none;border-radius:50%;display:grid;place-items:center;color:#ffffff}
-#go svg{width:21%;margin-top:3%;filter:drop-shadow(0 0 5px #3a0005cc);fill:currentColor}
+#go svg{width:21%;margin-top:3%;filter:drop-shadow(0 0 5px #5a0008cc);fill:currentColor}
 #name{font-size:clamp(25px,7vw,38px);text-align:center;overflow-wrap:anywhere}
 .seg{display:flex;background:var(--up);border-radius:999px;padding:4px}
 .seg button{background:none;padding:8px 16px}
@@ -34,7 +34,7 @@ button:focus-visible,input:focus-visible,.add:focus-within{outline:3px solid var
 @media(min-width:860px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}}
 </style>
 <div class="top"><h1>I miei loop</h1><button id="pk">Tasca</button><label class="add hot">Aggiungi<input id="file" type="file" multiple></label></div>
-<p id="msg" role="status" hidden style="position:absolute;z-index:3;top:calc(84px + env(safe-area-inset-top));left:16px;right:16px;max-width:560px;margin:0;background:var(--up);border-radius:14px;padding:14px 16px;overflow-wrap:anywhere;box-shadow:0 10px 30px #6d030b44"></p>
+<p id="msg" role="status" hidden style="position:absolute;z-index:3;top:calc(84px + env(safe-area-inset-top));left:16px;right:16px;max-width:560px;margin:0;background:var(--up);border-radius:14px;padding:14px 16px;overflow-wrap:anywhere;box-shadow:0 10px 30px #cc001433"></p>
 <div class="cols">
 <section class="play" id="player">
 <div class="ring"><canvas id="ring" aria-hidden="true"></canvas><canvas id="stella" aria-hidden="true"></canvas><button id="go" aria-label="Ascolta"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ico" d="M7 3l14 9-14 9z"/></svg></button></div>
@@ -64,7 +64,7 @@ input[type=text]{font:inherit;color:inherit;background:var(--up);border:0;border
 <style>
 ul{list-style:none;margin:0;padding:12px 0 0}
 li{display:flex;align-items:center;border-top:1px solid var(--line)}
-li .pick{color:#7a4348;flex:1;background:none;border-radius:0;text-align:start;padding:16px 0;font-size:19px;display:flex;justify-content:space-between;gap:12px}
+li .pick{color:#8f3a42;flex:1;background:none;border-radius:0;text-align:start;padding:16px 0;font-size:19px;display:flex;justify-content:space-between;gap:12px}
 li .pick b{overflow-wrap:anywhere;font-weight:600}li .pick i{font-style:normal;color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums}
 li.on b{color:var(--on)}li.on b::before{content:"";display:inline-block;width:20px;height:20px;margin-right:9px;vertical-align:-3px;background:url(stella.png) center/contain no-repeat}li .mini{background:none;padding:10px;color:var(--dim);font-size:15px}
 li .del{background:var(--up);color:var(--ink);padding:8px 16px;margin-left:12px}
@@ -79,7 +79,7 @@ li .del{background:var(--up);color:var(--ink);padding:8px 16px;margin-left:12px}
 #tasca .mid{align-self:center;text-align:center;padding:0 24px}
 #tasca h2{font-size:clamp(28px,8.5vw,46px);overflow-wrap:anywhere}
 #tasca p{color:#e5b5b8;margin:22px auto 0;max-width:20em}
-#out{--h:0;margin-bottom:calc(34px + env(safe-area-inset-bottom));min-height:54px;padding:12px 26px;color:#fff;background:linear-gradient(90deg,#e2a9ad calc(var(--h)*100%),#3a070c 0)}
+#out{--h:0;margin-bottom:calc(34px + env(safe-area-inset-bottom));min-height:54px;padding:12px 26px;color:#fff;background:linear-gradient(90deg,#e58a93 calc(var(--h)*100%),#3a070c 0)}
 </style>
 <div id="tasca" role="dialog" aria-label="Modo tasca" hidden><div class="mid"><h2 id="tn"></h2><p id="tp"></p></div><button id="out">Tieni premuto per uscire</button></div>
 <script>
@@ -179,7 +179,7 @@ c=mix(c,.22,(1.-smoothstep(.03,.07,abs(x+.70-.2*y)))*smoothstep(-.1,.3,y));
 c+=.5*bx(vec2(x,y),vec2(-.34,.50),vec2(.13,.10),.05);
 c*=mix(1.,.86,smoothstep(-.5,.6,-r.z));
 float f=pow(1.-abs(n.z),3.);c=mix(c,.86,f*.55);
-c=clamp(c,0.,1.);vec3 lo=vec3(.16,.0,.01),md=vec3(.55,.01,.05),hi=vec3(1.,.90,.90);gl_FragColor=vec4(c<.62?mix(lo,md,smoothstep(.02,.62,c)):mix(md,hi,smoothstep(.62,.95,c)),1.);}`));
+c=clamp(c,0.,1.);vec3 lo=vec3(.34,.0,.02),md=vec3(.83,.0,.07),hi=vec3(1.,.91,.91);gl_FragColor=vec4(c<.62?mix(lo,md,smoothstep(.02,.62,c)):mix(md,hi,smoothstep(.62,.95,c)),1.);}`));
  g.linkProgram(P);g.useProgram(P);const b=(t,d)=>{g.bindBuffer(t,g.createBuffer());g.bufferData(t,d,g.STATIC_DRAW)};b(g.ARRAY_BUFFER,new Float32Array(V));b(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(I));
  [['p',0],['n',12]].forEach(([k,o])=>{const l=g.getAttribLocation(P,k);g.enableVertexAttribArray(l);g.vertexAttribPointer(l,3,g.FLOAT,false,24,o)});g.enable(g.DEPTH_TEST);
  const ua=g.getUniformLocation(P,'a'),uz=g.getUniformLocation(P,'z');c.addEventListener('webglcontextlost',()=>{c.className='ferma'});
@@ -190,11 +190,11 @@ const ring=()=>{const[g,w]=fit($('ring')),b=cur&&cache.get(cur.id),n=peaks.lengt
  const lv=!b?0:pos<0?pre[Math.max(0,pre.length+z)]||0:peaks[((z%n)+n)%n]||0;
  if(on&&stamp)clock+=Math.min(.1,now-stamp);stamp=on?now:0;beatv+=((on?lv:0)-beatv)*.3;
  const arc=(c,col,lw)=>{g.strokeStyle=col;g.lineWidth=lw;g.lineCap='round';g.beginPath();g.arc(m,m,R,-Math.PI/2,-Math.PI/2+c*2*Math.PI);g.stroke()},e=Math.max(0,Math.min(1,f));
- arc(1,'#e3bfc2',1.4);if(e>0&&(on||pos>0))arc(e,'#8a0710',2.8);
+ arc(1,'#f0b9be',1.4);if(e>0&&(on||pos>0))arc(e,'#cc0014',2.8);
  star(calm.matches?0:clock,calm.matches?0:beatv)};
-const wave=()=>{if(!draft)return;const[g,w,h]=fit($('wave')),D=draft.buf.duration,p=draft.pk,n=p.length;p.forEach((v,i)=>{const t=i/n*D,on=t>=draft.a&&t<=draft.a+draft.L;g.fillStyle=on?'#8a0710':'#d9b3b6';const y=Math.max(2,v*h*.8);g.fillRect(i*w/n,(h-y)/2,Math.max(1,w/n-1),y)});
- g.fillStyle='#8a0710';for(const t of[draft.a,draft.a+draft.L]){const x=Math.min(w-4,t/D*w);g.fillRect(x,0,4,h)}
- if(src){g.fillStyle='#8a0710';g.fillRect((draft.a+pos)/D*w,h*.1,2,h*.8)}};
+const wave=()=>{if(!draft)return;const[g,w,h]=fit($('wave')),D=draft.buf.duration,p=draft.pk,n=p.length;p.forEach((v,i)=>{const t=i/n*D,on=t>=draft.a&&t<=draft.a+draft.L;g.fillStyle=on?'#cc0014':'#efb4ba';const y=Math.max(2,v*h*.8);g.fillRect(i*w/n,(h-y)/2,Math.max(1,w/n-1),y)});
+ g.fillStyle='#cc0014';for(const t of[draft.a,draft.a+draft.L]){const x=Math.min(w-4,t/D*w);g.fillRect(x,0,4,h)}
+ if(src){g.fillStyle='#cc0014';g.fillRect((draft.a+pos)/D*w,h*.1,2,h*.8)}};
 let fr=0;const frame=()=>{fr=0;if((!src&&!live())||document.hidden||!$('tasca').hidden)return;tick();draft?wave():ring();fr=requestAnimationFrame(frame)};const anim=()=>{if(!fr)fr=requestAnimationFrame(frame)};
 /* elenco */
 const ord=(a,b)=>(a.o??-1)-(b.o??-1)||(a.id<b.id?1:-1);let off=[],rm=false;try{off=JSON.parse(localStorage.getItem('tolte'))||[]}catch{}
@@ -260,7 +260,7 @@ $('file').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;s
 $('go').onclick=()=>{if(src||live())stop();else if(cur){if(real&&cache.has(cur.id)){ok=true;play()}else pick(cur,true)}};
 el.onplaying=()=>{ui();if(real){keys();if(ctx&&!src&&ctx.state==='running')ctx.suspend().catch(()=>{})}if(live())anim()};el.onpause=()=>{ui();try{if(real&&navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch{}};
 /* comandi dello schermo bloccato: l'iPhone li accetta solo mentre la musica suona, quindi si ripetono a ogni avvio */
-const keys=()=>{const m=navigator.mediaSession;if(!m||!cur)return;try{m.metadata=new MediaMetadata({title:cur.name,artist:'I miei loop',artwork:[{src:new URL('icona-512.png',document.baseURI).href,sizes:'512x512',type:'image/png'}]})}catch{}
+const keys=()=>{const m=navigator.mediaSession;if(!m||!cur)return;try{m.metadata=new MediaMetadata({title:cur.name,artist:'I miei loop',artwork:[{src:new URL('stella-rossa-512.png',document.baseURI).href,sizes:'512x512',type:'image/png'}]})}catch{}
  for(const[k,f]of[['seekbackward',null],['seekforward',null],['seekto',null],['play',()=>play()],['pause',()=>stop()],['previoustrack',()=>go(-1)],['nexttrack',()=>go(1)]])try{m.setActionHandler(k,f)}catch{}
  m.playbackState=live()||src?'playing':'paused'};
 $('speed').onclick=e=>{const r=+e.target.dataset.r;if(!r)return;tick();rate=r;if(src)src.playbackRate.value=r;speed();ui()};
