@@ -27,9 +27,6 @@ button:focus-visible,input:focus-visible,.add:focus-within{outline:3px solid var
 #go{position:absolute;inset:18%;padding:0;background:none;border-radius:50%;display:grid;place-items:center;color:#ffffff}
 #go svg{width:21%;margin-top:3%;filter:drop-shadow(0 0 5px #5a0008cc);fill:currentColor}
 #name{font-size:clamp(25px,7vw,38px);text-align:center;overflow-wrap:anywhere}
-.seg{display:flex;background:var(--up);border-radius:999px;padding:4px}
-.seg button{background:none;padding:8px 16px}
-.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .add{display:inline-flex;align-items:center;position:relative;overflow:hidden}.add input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:100px;cursor:pointer}.add input::file-selector-button{width:100%;height:100%;cursor:pointer}
 @media(min-width:860px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}}
 </style>
@@ -39,7 +36,7 @@ button:focus-visible,input:focus-visible,.add:focus-within{outline:3px solid var
 <section class="play" id="player">
 <div class="ring"><canvas id="ring" aria-hidden="true"></canvas><canvas id="stella" aria-hidden="true"></canvas><button id="go" aria-label="Ascolta"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ico" d="M7 3l14 9-14 9z"/></svg></button></div>
 <div class="titolo"><h2 id="name">Carico…</h2><p id="by"></p></div>
-<div class="seg" id="speed" role="group" aria-label="Velocità"><button data-r="0.85">Lenta</button><button data-r="1">Normale</button><button data-r="1.2">Veloce</button></div>
+
 </section>
 <style>
 .edit{padding:20px 0 28px;display:grid;gap:16px}
@@ -147,8 +144,7 @@ const play=async()=>{speed();if(el.paused&&el.currentTime>0)el.currentTime=0;try
 const stop=()=>{clearTimeout(hop);hop=0;if(real)el.pause();if(src){tick();try{src.stop()}catch{}src=null}ui()};
 const start=(b,from=0)=>{ac().resume();if(src)try{src.stop()}catch{}src=ctx.createBufferSource();src.buffer=b;src.loop=true;src.playbackRate.value=rate;gain.gain.cancelScheduledValues(0);gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(1,ctx.currentTime+(draft?.4:2.5));src.connect(gain);src.start(0,from%b.duration);pos=from%b.duration;last=ctx.currentTime;ui();anim()};
 const tick=()=>{const b=cur&&cache.get(cur.id);if(live()&&b&&!draft){pos=el.currentTime-b.I;if(pos>=0)pos%=b.duration;return}if(src){const n=ctx.currentTime;pos=(pos+(n-last)*rate)%src.buffer.duration;last=n}};
-const ui=()=>{const on=(!!src||live())&&!draft;$('ico').setAttribute('d',on?'M5 3h5v18H5zM14 3h5v18h-5z':'M7 3l14 9-14 9z');$('go').setAttribute('aria-label',on?'Ferma':'Ascolta');$('try').textContent=src&&draft?'Ferma':'Ascolta';
- document.querySelectorAll('#speed button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===rate))};
+const ui=()=>{const on=(!!src||live())&&!draft;$('ico').setAttribute('d',on?'M5 3h5v18H5zM14 3h5v18h-5z':'M7 3l14 9-14 9z');$('go').setAttribute('aria-label',on?'Ferma':'Ascolta');$('try').textContent=src&&draft?'Ferma':'Ascolta';};
 const pick=async(l,play_)=>{const me=++turn,keep=play_&&live()&&!draft;want=l;if(play_)unlock();who(l);if(!keep){stop();cur=l;pos=0;list()}
  try{const b=cache.get(l.id)||await load(l);if(me!==turn)return;want=null;clearTimeout(hop);hop=0;cur=l;const n=Math.round(b.duration*14),p=lev(b.getChannelData(0),n),q=Math.round(b.I*14),h=b.head[0],u=q?lev(h.subarray(0,h.length-b.length),q):[],m=Math.max(...p)||1;peaks=p.map(v=>v/m);pre=u.map(v=>Math.min(1,v/m));pos=-b.I;arm(b);if(play_)play();list();ring();ready()}catch(x){if(me===turn){want=null;say('Non riesco ad aprire questa canzone. Chiudi e riapri, poi riprova.')}}};
 /* canzone accanto nella lista; le vicine sono gia' pronte, le altre si liberano per non pesare sul telefono */
@@ -274,7 +270,6 @@ el.onplaying=()=>{if(!document.hidden)seen=performance.now();ui();if(real){keys(
 const keys=()=>{const m=navigator.mediaSession;if(!m||!cur)return;try{m.metadata=new MediaMetadata({title:cur.name,artist:cur.autore||'I miei loop',artwork:[{src:new URL('stella-rossa-512.png',document.baseURI).href,sizes:'512x512',type:'image/png'}]})}catch{}
  for(const[k,f]of[['seekbackward',null],['seekforward',null],['seekto',null],['play',()=>play()],['pause',()=>stop()],['previoustrack',()=>go(-1)],['nexttrack',()=>go(1)]])try{m.setActionHandler(k,f)}catch{}
  m.playbackState=live()||src?'playing':'paused'};
-$('speed').onclick=e=>{const r=+e.target.dataset.r;if(!r)return;tick();rate=r;if(src)src.playbackRate.value=r;speed();ui()};
 /* gesti: scorri a sinistra o in su = avanti, a destra o in giu' = indietro, due tocchi = pausa */
 const flip=()=>src||live()?stop():cur&&(ok=true,real&&cache.has(cur.id)?play():pick(cur,true));
 const swipe=(box,full)=>{let x=0,y=0,id=null,tap=0;box.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;id=e.pointerId;x=e.clientX;y=e.clientY});
