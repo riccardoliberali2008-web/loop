@@ -88,7 +88,7 @@ const base=[];
 let mine=[],cur=null,rate=1,ctx,src=null,gain,pos=0,last=0,peaks=[],pre=[],draft=null,ask=null,turn=0;
 const cache=new Map();
 const ac=()=>{if(!ctx){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}ctx=new (window.AudioContext||webkitAudioContext)();gain=ctx.createGain();gain.connect(ctx.destination)}return ctx};
-let hide=0,hop=0;const say=t=>{clearTimeout(hide);$('msg').textContent=t||'';$('msg').hidden=!t;if(t&&!/Non |…$/.test(t))hide=setTimeout(()=>say(''),7000)};$('msg').onclick=()=>say('');
+let hide=0,hop=0,want=null;const say=t=>{clearTimeout(hide);$('msg').textContent=t||'';$('msg').hidden=!t;if(t&&!/Non |…$/.test(t))hide=setTimeout(()=>say(''),7000)};$('msg').onclick=()=>say('');
 const sec=v=>v.toFixed(1).replace('.',',')+' s';
 /* memoria del dispositivo */
 const db=new Promise(r=>{try{const q=indexedDB.open('loop',1);q.onupgradeneeded=()=>q.result.createObjectStore('l',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=q.onblocked=()=>r(null);setTimeout(()=>r(null),2500)}catch{r(null)}});
@@ -109,10 +109,12 @@ const aac=buf=>{const v=new DataView(buf),u=new Uint8Array(buf),tag=o=>String.fr
  return new Blob(out).arrayBuffer()};
 const decode=async b=>{try{return await native(b)}catch(x){try{return await native(await aac(b))}catch(y){throw Error((x&&x.message||x&&x.name||'errore')+' / '+y.message)}}};
 /* dove far ripartire un video intero: a tempo con la musica, con la fine che sfuma mentre l'inizio entra */
-const join=(buf,a,L)=>{if(L<7)return{L,F:0};const s=buf.sampleRate,f=buf.getChannelData(0),i0=a*s|0,h=s/200,N=Math.min(L*200,(f.length-i0)/h)|0,o=new Float32Array(N);let p=0,q=0;
+let memo={};try{memo=JSON.parse(localStorage.getItem('giri'))||{}}catch{}
+const join=(buf,a,L)=>{const f=buf.getChannelData(0);let q=0;for(let i=1;i<200;i++)q=(q*31+Math.round(f[i*f.length/200|0]*2000))|0;const k=[buf.length,buf.sampleRate,L.toFixed(2),q].join();if(!memo[k]){memo[k]=join0(buf,a,L);try{localStorage.setItem('giri',JSON.stringify(memo))}catch{}}return memo[k]};
+const join0=(buf,a,L)=>{if(L<7)return{L,F:0};const s=buf.sampleRate,f=buf.getChannelData(0),i0=a*s|0,h=s/200,N=Math.min(L*200,8000,(f.length-i0)/h)|0,o=new Float32Array(N);let p=0,q=0;
  for(let i=0;i<N;i++){let v=0,l=0;const z=i0+i*h|0;for(let k=z;k<z+h*2&&k<f.length;k+=2){const d=f[k]-l;l=f[k];v+=d*d+.15*f[k]*f[k]}v=Math.log(1e-5+v);o[i]=i>1?Math.max(0,v-(p+q)/2):0;q=p;p=v}
- const sm=o.map((v,k)=>(o[k-2]||0)*.3+(o[k-1]||0)*.7+v+(o[k+1]||0)*.7+(o[k+2]||0)*.3),mu=sm.reduce((x,y)=>x+y,0)/N,R=Math.min(N-400,2200),ac=new Float32Array(Math.max(0,R));for(let k=0;k<N;k++)sm[k]-=mu;
- for(let l=60;l<R;l++){let v=0,c=0,d=0;for(let k=0;k+l<N;k++){v+=sm[k]*sm[k+l];c+=sm[k]*sm[k];d+=sm[k+l]*sm[k+l]}ac[l]=v/Math.sqrt(c*d+1e-9)}
+ const sm=new Float32Array(N);{const y=o.map((v,k)=>(o[k-2]||0)*.3+(o[k-1]||0)*.7+v+(o[k+1]||0)*.7+(o[k+2]||0)*.3);let mu=0;for(const v of y)mu+=v/N;for(let k=0;k<N;k++)sm[k]=y[k]-mu}const R=Math.min(N-400,2200),ac=new Float32Array(Math.max(0,R)),E2=new Float64Array(N+1);for(let k=0;k<N;k++)E2[k+1]=E2[k]+sm[k]*sm[k];
+ for(let l=60;l<R;l++){let v=0;for(let k=0;k+l<N;k++)v+=sm[k]*sm[k+l];ac[l]=v/Math.sqrt(E2[N-l]*(E2[N]-E2[l])+1e-9)}
  const at=t=>{const k=t*200,z=k|0;return z+1<R?ac[z]*(z+1-k)+ac[z+1]*(k-z):null};let T=.5,m=-9;
  for(let t=.34;t<=.86;t+=.0004){let v=0,n=0;for(const k of[1,2,3,4,6,8,12,16,20,24]){const a=at(k*t);if(a!==null){v+=a;n++}}v=v/n-.03*Math.abs(Math.log2(t/.5));if(v>m){m=v;T=t}}
  for(const g of[4,2,1]){const k=Math.floor((L-.7)/(g*T)),n=k*g*T;if(L-n<=2.4)return{L:n,F:Math.min(1,L-n-.02),T}}return{L:L-.8,F:.75,T}};
@@ -139,18 +141,18 @@ el.onseeking=()=>{};
 el.ontimeupdate=()=>{const b=cur&&cache.get(cur.id),E=el.duration;if(!live()||!b||!(E>0))return;const L=b.duration,t=el.currentTime,H=b.I+L,back=()=>{const m=Math.floor((el.currentTime-H)/L);if(live()&&m>0)el.currentTime-=m*L};
  if(t>E-3){clearTimeout(hop);hop=0;back()}else if(!hop&&t>E-2.3*L-3&&t>H+L){const n=H+Math.ceil((t-H)/L)*L-t;if(t+n<E-3)hop=setTimeout(()=>{hop=0;if(cur&&cache.get(cur.id)===b)back()},Math.max(0,(n+.35)/rate*1000))}};
 const play=async()=>{speed();if(el.paused&&el.currentTime>0)el.currentTime=0;try{await el.play()}catch(e){if(e.name!=='AbortError'&&cur&&cache.has(cur.id)&&!live())start(cache.get(cur.id))}
- try{navigator.mediaSession.metadata=new MediaMetadata({title:cur.name,artist:'I miei loop',artwork:[{src:new URL('icona-512.png',document.baseURI).href,sizes:'512x512',type:'image/png'}]});navigator.mediaSession.playbackState='playing'}catch{}};
+ keys()};
 const stop=()=>{clearTimeout(hop);hop=0;if(real)el.pause();if(src){tick();try{src.stop()}catch{}src=null}ui()};
-const start=(b,from=0)=>{ac().resume();if(src)try{src.stop()}catch{}src=ctx.createBufferSource();src.buffer=b;src.loop=true;src.playbackRate.value=rate;gain.gain.cancelScheduledValues(0);gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(1,ctx.currentTime+(draft?.4:2.5));src.connect(gain);src.start(0,from%b.duration);pos=from%b.duration;last=ctx.currentTime;ui();requestAnimationFrame(frame)};
+const start=(b,from=0)=>{ac().resume();if(src)try{src.stop()}catch{}src=ctx.createBufferSource();src.buffer=b;src.loop=true;src.playbackRate.value=rate;gain.gain.cancelScheduledValues(0);gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(1,ctx.currentTime+(draft?.4:2.5));src.connect(gain);src.start(0,from%b.duration);pos=from%b.duration;last=ctx.currentTime;ui();anim()};
 const tick=()=>{const b=cur&&cache.get(cur.id);if(live()&&b&&!draft){pos=el.currentTime-b.I;if(pos>=0)pos%=b.duration;return}if(src){const n=ctx.currentTime;pos=(pos+(n-last)*rate)%src.buffer.duration;last=n}};
 const ui=()=>{const on=(!!src||live())&&!draft;$('ico').setAttribute('d',on?'M5 3h5v18H5zM14 3h5v18h-5z':'M7 3l14 9-14 9z');$('go').setAttribute('aria-label',on?'Ferma':'Ascolta');$('try').textContent=src&&draft?'Ferma':'Ascolta';
  document.querySelectorAll('#speed button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===rate))};
-const pick=async(l,play_)=>{const me=++turn;stop();if(play_)unlock();cur=l;pos=0;$('name').textContent=$('tn').textContent=l.name;list();
- try{const b=await load(l);if(me!==turn)return;{const n=Math.round(b.duration*14),p=lev(b.getChannelData(0),n),q=Math.round(b.I*14),h=b.head[0],u=q?lev(h.subarray(0,h.length-b.length),q):[],m=Math.max(...p)||1;peaks=p.map(v=>v/m);pre=u.map(v=>Math.min(1,v/m))}pos=-b.I;arm(b);ring();if(play_)play();ready()}catch{if(me===turn)say('Non riesco ad aprire questo loop. Ricarica la pagina e riprova.')}};
+const pick=async(l,play_)=>{const me=++turn,keep=play_&&live()&&!draft;want=l;if(play_)unlock();$('name').textContent=$('tn').textContent=l.name;if(!keep){stop();cur=l;pos=0;list()}
+ try{const b=cache.get(l.id)||await load(l);if(me!==turn)return;want=null;clearTimeout(hop);hop=0;cur=l;const n=Math.round(b.duration*14),p=lev(b.getChannelData(0),n),q=Math.round(b.I*14),h=b.head[0],u=q?lev(h.subarray(0,h.length-b.length),q):[],m=Math.max(...p)||1;peaks=p.map(v=>v/m);pre=u.map(v=>Math.min(1,v/m));pos=-b.I;arm(b);if(play_)play();list();ring();ready()}catch(x){if(me===turn){want=null;say('Non riesco ad aprire questa canzone. Chiudi e riapri, poi riprova.')}}};
 /* canzone accanto nella lista; le vicine sono gia' pronte, le altre si liberano per non pesare sul telefono */
-const near=d=>{const A=all(),i=cur?A.findIndex(l=>l.id===cur.id):-1;return A.length?A[(i+d+A.length)%A.length]:null};
+const near=d=>{const A=all(),c=want||cur,i=c?A.findIndex(l=>l.id===c.id):-1;return A.length?A[(i+d+A.length)%A.length]:null};
 const go=d=>{const n=near(d);if(n&&!draft)pick(n,true)};
-let warm=0;const ready=()=>{clearTimeout(warm);warm=setTimeout(async()=>{const k=[cur,near(1),near(-1)].filter(Boolean);for(const id of[...cache.keys()])if(!k.some(l=>l.id===id))cache.delete(id);for(const l of k)try{await load(l)}catch{}},1500)};
+let warm=0;const ready=()=>{clearTimeout(warm);warm=setTimeout(async()=>{const k=[cur,near(1),near(-1)].filter(Boolean);for(const id of[...cache.keys()])if(!k.some(l=>l.id===id))cache.delete(id);const me=turn;for(const l of k){if(me!==turn)return;if(!cache.has(l.id)){try{await load(l)}catch{}await new Promise(r=>setTimeout(r,250))}}},600)};
 /* disegni */
 const fit=c=>{const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;const g=c.getContext('2d');g.scale(d,d);return[g,r.width,r.height]};
 /* stella cromata: un quinto di forma, ripetuto; vera 3D, riflette uno studio finto */
@@ -192,7 +194,7 @@ const ring=()=>{const[g,w]=fit($('ring')),b=cur&&cache.get(cur.id),n=peaks.lengt
 const wave=()=>{if(!draft)return;const[g,w,h]=fit($('wave')),D=draft.buf.duration,p=draft.pk,n=p.length;p.forEach((v,i)=>{const t=i/n*D,on=t>=draft.a&&t<=draft.a+draft.L;g.fillStyle=on?'#f4f4f6':'#55555d';const y=Math.max(2,v*h*.8);g.fillRect(i*w/n,(h-y)/2,Math.max(1,w/n-1),y)});
  g.fillStyle='#ffffff';for(const t of[draft.a,draft.a+draft.L]){const x=Math.min(w-4,t/D*w);g.fillRect(x,0,4,h)}
  if(src){g.fillStyle='#ffffff';g.fillRect((draft.a+pos)/D*w,h*.1,2,h*.8)}};
-const frame=()=>{if(!src&&!live())return;tick();draft?wave():ring();requestAnimationFrame(frame)};
+let fr=0;const frame=()=>{fr=0;if((!src&&!live())||document.hidden||!$('tasca').hidden)return;tick();draft?wave():ring();fr=requestAnimationFrame(frame)};const anim=()=>{if(!fr)fr=requestAnimationFrame(frame)};
 /* elenco */
 const ord=(a,b)=>(a.o??-1)-(b.o??-1)||(a.id<b.id?1:-1);let off=[],rm=false;try{off=JSON.parse(localStorage.getItem('tolte'))||[]}catch{}
 const keep=()=>{try{localStorage.setItem('tolte',JSON.stringify(off))}catch{}};
@@ -255,8 +257,11 @@ $('file').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;s
  e.target.value='';if(first)await pick(first,false);
  say((done?(done>1?'Aggiunte '+done+' canzoni.':'Canzone aggiunta.')+' Tocca la stella per ascoltarla.':'')+(kept?'':' Il telefono non mi lascia salvarle: restano finché tieni aperta la pagina.')+(bad.length?' Non aggiunta: '+bad.join('; ')+'.':''))};
 $('go').onclick=()=>{if(src||live())stop();else if(cur){if(real&&cache.has(cur.id)){ok=true;play()}else pick(cur,true)}};
-el.onplaying=()=>{ui();if(live())requestAnimationFrame(frame)};el.onpause=()=>{ui();try{if(real&&navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch{}};
-try{navigator.mediaSession.setActionHandler('play',()=>play());navigator.mediaSession.setActionHandler('pause',()=>stop());navigator.mediaSession.setActionHandler('nexttrack',()=>go(1));navigator.mediaSession.setActionHandler('previoustrack',()=>go(-1))}catch{}
+el.onplaying=()=>{ui();if(real){keys();if(ctx&&!src&&ctx.state==='running')ctx.suspend().catch(()=>{})}if(live())anim()};el.onpause=()=>{ui();try{if(real&&navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch{}};
+/* comandi dello schermo bloccato: l'iPhone li accetta solo mentre la musica suona, quindi si ripetono a ogni avvio */
+const keys=()=>{const m=navigator.mediaSession;if(!m||!cur)return;try{m.metadata=new MediaMetadata({title:cur.name,artist:'I miei loop',artwork:[{src:new URL('icona-512.png',document.baseURI).href,sizes:'512x512',type:'image/png'}]})}catch{}
+ for(const[k,f]of[['seekbackward',null],['seekforward',null],['seekto',null],['play',()=>play()],['pause',()=>stop()],['previoustrack',()=>go(-1)],['nexttrack',()=>go(1)]])try{m.setActionHandler(k,f)}catch{}
+ m.playbackState=live()||src?'playing':'paused'};
 $('speed').onclick=e=>{const r=+e.target.dataset.r;if(!r)return;tick();rate=r;if(src)src.playbackRate.value=r;speed();ui()};
 /* gesti: scorri a sinistra o in su = avanti, a destra o in giu' = indietro, due tocchi = pausa */
 const flip=()=>src||live()?stop():cur&&(ok=true,real&&cache.has(cur.id)?play():pick(cur,true));
@@ -264,11 +269,11 @@ const swipe=(box,full)=>{let x=0,y=0,id=null,tap=0;box.addEventListener('pointer
  box.addEventListener('pointercancel',()=>id=null);
  box.addEventListener('pointerup',e=>{if(e.pointerId!==id)return;id=null;const dx=e.clientX-x,dy=e.clientY-y,H=Math.abs(dx)>=Math.abs(dy),d=H?dx:dy;
   if(Math.abs(d)>45&&(H||full)){tap=0;box.swiped=Date.now();go(d<0?1:-1);return}
-  if(full&&Math.abs(d)<16&&!e.target.closest('#out')){const n=Date.now();if(n-tap<420){tap=0;flip()}else tap=n}})};
+  if(full&&Math.abs(d)<16&&!e.target.closest('#out')){const n=e.timeStamp;if(tap&&n-tap<450){tap=0;flip()}else tap=n}})};
 swipe($('player'),false);swipe($('tasca'),true);$('player').style.touchAction='pan-y';$('player').addEventListener('click',e=>{if(Date.now()-($('player').swiped||0)<350){e.stopPropagation();e.preventDefault()}},true);
 let lock=null;const wake=async()=>{try{lock=await navigator.wakeLock.request('screen');return true}catch{return false}};
-const pocket=async on=>{$('tasca').hidden=!on;document.documentElement.style.overflow=on?'hidden':'';if(!on){try{lock&&lock.release()}catch{}lock=null;return}$('tn').textContent=cur?cur.name:'Nessuna canzone';if(cur&&!src&&!live())flip();const w=await wake();$('tp').textContent='Scorri ovunque per cambiare canzone. Due tocchi per la pausa.'+(w?'':' Lo schermo può spegnersi da solo: in quel caso usa le frecce o le cuffie.')};
-$('pk').onclick=()=>pocket(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('tasca').hidden)wake()});$('tasca').addEventListener('contextmenu',e=>e.preventDefault());
+const pocket=async on=>{$('tasca').hidden=!on;document.documentElement.style.overflow=on?'hidden':'';if(!on){try{lock&&lock.release()}catch{}lock=null;anim();return}$('tn').textContent=cur?cur.name:'Nessuna canzone';if(cur&&!src&&!live())flip();const w=await wake();$('tp').textContent='Scorri ovunque per cambiare canzone. Due tocchi per la pausa.'+(w?'':' Lo schermo può spegnersi da solo: in quel caso usa le frecce o le cuffie.')};
+$('pk').onclick=()=>pocket(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)anim();if(!document.hidden&&!$('tasca').hidden)wake()});$('tasca').addEventListener('contextmenu',e=>e.preventDefault());
 {let t=0,h=0;const end=()=>{cancelAnimationFrame(h);t=0;$('out').style.setProperty('--h',0)},step=()=>{const k=(performance.now()-t)/900;$('out').style.setProperty('--h',Math.min(1,k));if(k>=1){end();pocket(false)}else h=requestAnimationFrame(step)};
  $('out').addEventListener('pointerdown',()=>{t=performance.now();step()});for(const k of['pointerup','pointerleave','pointercancel'])$('out').addEventListener(k,end);$('out').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')pocket(false)}}
 const home=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true,ios=/iPhone|iPad/.test(navigator.userAgent);let pronta=false;
