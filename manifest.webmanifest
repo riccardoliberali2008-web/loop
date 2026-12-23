@@ -6,7 +6,7 @@
  "scope": "./",
  "display": "standalone",
  "background_color": "#ffffff",
- "theme_color": "#cc0014",
+ "theme_color": "#ffffff",
  "icons": [
   {
    "src": "stella-rossa-192.png",
