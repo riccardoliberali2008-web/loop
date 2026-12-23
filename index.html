@@ -183,19 +183,24 @@ c=clamp(c,0.,1.);vec3 lo=vec3(.34,.0,.02),md=vec3(.83,.0,.07),hi=vec3(1.,.91,.91
  g.linkProgram(P);g.useProgram(P);const b=(t,d)=>{g.bindBuffer(t,g.createBuffer());g.bufferData(t,d,g.STATIC_DRAW)};b(g.ARRAY_BUFFER,new Float32Array(V));b(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(I));
  [['p',0],['n',12]].forEach(([k,o])=>{const l=g.getAttribLocation(P,k);g.enableVertexAttribArray(l);g.vertexAttribPointer(l,3,g.FLOAT,false,24,o)});g.enable(g.DEPTH_TEST);
  const ua=g.getUniformLocation(P,'a'),uz=g.getUniformLocation(P,'z');c.addEventListener('webglcontextlost',()=>{c.className='ferma'});
- return(t,k)=>{const w=Math.round(c.clientWidth*Math.min(devicePixelRatio||1,2.5));if(!w)return;if(c.width!==w){c.width=c.height=w}g.viewport(0,0,w,w);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.uniform4f(ua,.42*Math.sin(t*.7),.20*Math.sin(t*.53+1)-.17,.06*Math.sin(t*.41)+.03,.5*Math.sin(t*.35));g.uniform1f(uz,.65*(1+.07*k));g.drawElements(g.TRIANGLES,I.length,g.UNSIGNED_SHORT,0)}})();
+ return(t,k)=>{const w=Math.round(c.clientWidth*Math.min(devicePixelRatio||1,2));if(!w)return;if(c.width!==w){c.width=c.height=w}g.viewport(0,0,w,w);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.uniform4f(ua,.42*Math.sin(t*.7),.20*Math.sin(t*.53+1)-.17,.06*Math.sin(t*.41)+.03,.5*Math.sin(t*.35));g.uniform1f(uz,.65*(1+.07*k));g.drawElements(g.TRIANGLES,I.length,g.UNSIGNED_SHORT,0)}})();
 /* il cerchio e' il giro: la parte bianca e' quella gia' suonata */
 const calm=matchMedia('(prefers-reduced-motion:reduce)');let clock=0,stamp=0,beatv=0;
 const ring=()=>{const[g,w]=fit($('ring')),b=cur&&cache.get(cur.id),n=peaks.length,m=w/2,R=w*.425,f=b?(pos<0?1+pos/b.I:pos/b.duration):0,q=b?pos/b.duration*n:0,z=Math.floor(q),now=performance.now()/1000,on=!!src||live();
  const lv=!b?0:pos<0?pre[Math.max(0,pre.length+z)]||0:peaks[((z%n)+n)%n]||0;
- if(on&&stamp)clock+=Math.min(.1,now-stamp);stamp=on?now:0;beatv+=((on?lv:0)-beatv)*.3;
+ if(on&&stamp)clock+=Math.min(.1,now-stamp);stamp=on?now:0;beatv+=((on?lv:0)-beatv)*.5;
  const arc=(c,col,lw)=>{g.strokeStyle=col;g.lineWidth=lw;g.lineCap='round';g.beginPath();g.arc(m,m,R,-Math.PI/2,-Math.PI/2+c*2*Math.PI);g.stroke()},e=Math.max(0,Math.min(1,f));
  arc(1,'#f0b9be',1.4);if(e>0&&(on||pos>0))arc(e,'#cc0014',2.8);
- star(calm.matches?0:clock,calm.matches?0:beatv)};
+ if(!(on&&calmo()))star(calm.matches?0:clock,calm.matches?0:beatv)};
 const wave=()=>{if(!draft)return;const[g,w,h]=fit($('wave')),D=draft.buf.duration,p=draft.pk,n=p.length;p.forEach((v,i)=>{const t=i/n*D,on=t>=draft.a&&t<=draft.a+draft.L;g.fillStyle=on?'#cc0014':'#efb4ba';const y=Math.max(2,v*h*.8);g.fillRect(i*w/n,(h-y)/2,Math.max(1,w/n-1),y)});
  g.fillStyle='#cc0014';for(const t of[draft.a,draft.a+draft.L]){const x=Math.min(w-4,t/D*w);g.fillRect(x,0,4,h)}
  if(src){g.fillStyle='#cc0014';g.fillRect((draft.a+pos)/D*w,h*.1,2,h*.8)}};
-let fr=0;const frame=()=>{fr=0;if((!src&&!live())||document.hidden||!$('tasca').hidden)return;tick();draft?wave():ring();fr=requestAnimationFrame(frame)};const anim=()=>{if(!fr)fr=requestAnimationFrame(frame)};
+/* risparmio: 30 disegni al secondo; dopo 20 secondi senza toccare la stella si ferma e il cerchio avanza una volta al secondo */
+let fr=0,due=0,seen=performance.now();const calmo=()=>!draft&&performance.now()-seen>20000;
+const frame=t=>{fr=0;if((!src&&!live())||document.hidden||!$('tasca').hidden)return;if(calmo()){tick();ring();fr=1;clearTimeout(due);due=setTimeout(()=>{fr=0;frame()},1000);return}
+ if(!t||t-(frame.p||0)>30){frame.p=t||0;tick();draft?wave():ring()}fr=requestAnimationFrame(frame)};
+const anim=()=>{if(!fr)fr=requestAnimationFrame(frame)};
+addEventListener('pointerdown',()=>{const c=calmo();seen=performance.now();if(c){clearTimeout(due);fr=0;anim()}},true);
 /* elenco */
 const ord=(a,b)=>(a.o??-1)-(b.o??-1)||(a.id<b.id?1:-1);let off=[],rm=false;try{off=JSON.parse(localStorage.getItem('tolte'))||[]}catch{}
 const keep=()=>{try{localStorage.setItem('tolte',JSON.stringify(off))}catch{}};
@@ -258,7 +263,7 @@ $('file').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;s
  e.target.value='';if(first)await pick(first,false);
  say((done?(done>1?'Aggiunte '+done+' canzoni.':'Canzone aggiunta.')+' Tocca la stella per ascoltarla.':'')+(kept?'':' Il telefono non mi lascia salvarle: restano finché tieni aperta la pagina.')+(bad.length?' Non aggiunta: '+bad.join('; ')+'.':''))};
 $('go').onclick=()=>{if(src||live())stop();else if(cur){if(real&&cache.has(cur.id)){ok=true;play()}else pick(cur,true)}};
-el.onplaying=()=>{ui();if(real){keys();if(ctx&&!src&&ctx.state==='running')ctx.suspend().catch(()=>{})}if(live())anim()};el.onpause=()=>{ui();try{if(real&&navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch{}};
+el.onplaying=()=>{if(!document.hidden)seen=performance.now();ui();if(real){keys();if(ctx&&!src&&ctx.state==='running')ctx.suspend().catch(()=>{})}if(live())anim()};el.onpause=()=>{ui();try{if(real&&navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch{}};
 /* comandi dello schermo bloccato: l'iPhone li accetta solo mentre la musica suona, quindi si ripetono a ogni avvio */
 const keys=()=>{const m=navigator.mediaSession;if(!m||!cur)return;try{m.metadata=new MediaMetadata({title:cur.name,artist:'I miei loop',artwork:[{src:new URL('stella-rossa-512.png',document.baseURI).href,sizes:'512x512',type:'image/png'}]})}catch{}
  for(const[k,f]of[['seekbackward',null],['seekforward',null],['seekto',null],['play',()=>play()],['pause',()=>stop()],['previoustrack',()=>go(-1)],['nexttrack',()=>go(1)]])try{m.setActionHandler(k,f)}catch{}
@@ -274,7 +279,7 @@ const swipe=(box,full)=>{let x=0,y=0,id=null,tap=0;box.addEventListener('pointer
 swipe($('player'),false);swipe($('tasca'),true);$('player').style.touchAction='pan-y';$('player').addEventListener('click',e=>{if(Date.now()-($('player').swiped||0)<350){e.stopPropagation();e.preventDefault()}},true);
 let lock=null;const wake=async()=>{try{lock=await navigator.wakeLock.request('screen');return true}catch{return false}};
 const pocket=async on=>{$('tasca').hidden=!on;document.documentElement.style.overflow=on?'hidden':'';if(!on){try{lock&&lock.release()}catch{}lock=null;anim();return}$('tn').textContent=cur?cur.name:'Nessuna canzone';if(cur&&!src&&!live())flip();const w=await wake();$('tp').textContent='Scorri ovunque per cambiare canzone. Due tocchi per la pausa.'+(w?'':' Lo schermo può spegnersi da solo: in quel caso usa le frecce o le cuffie.')};
-$('pk').onclick=()=>pocket(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)anim();if(!document.hidden&&!$('tasca').hidden)wake()});$('tasca').addEventListener('contextmenu',e=>e.preventDefault());
+$('pk').onclick=()=>pocket(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden){seen=performance.now();clearTimeout(due);fr=0;anim()}if(!document.hidden&&!$('tasca').hidden)wake()});$('tasca').addEventListener('contextmenu',e=>e.preventDefault());
 {let t=0,h=0;const end=()=>{cancelAnimationFrame(h);t=0;$('out').style.setProperty('--h',0)},step=()=>{const k=(performance.now()-t)/900;$('out').style.setProperty('--h',Math.min(1,k));if(k>=1){end();pocket(false)}else h=requestAnimationFrame(step)};
  $('out').addEventListener('pointerdown',()=>{t=performance.now();step()});for(const k of['pointerup','pointerleave','pointercancel'])$('out').addEventListener(k,end);$('out').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')pocket(false)}}
 const home=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true,ios=/iPhone|iPad/.test(navigator.userAgent);let pronta=false;
