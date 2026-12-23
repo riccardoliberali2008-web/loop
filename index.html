@@ -18,7 +18,7 @@ button:focus-visible,input:focus-visible,.add:focus-within{outline:3px solid var
 </style></head><body><main>
 <style>
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.top h1{font-size:20px}
+.top h1{font-size:20px;flex:1}.top #pk{padding:10px 15px}
 .play{display:grid;justify-items:center;gap:14px;padding:0 0 28px}
 .ring{position:relative;width:min(100%,430px);aspect-ratio:1;margin-top:4px}
 .ring canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -32,7 +32,7 @@ button:focus-visible,input:focus-visible,.add:focus-within{outline:3px solid var
 .add{display:inline-flex;align-items:center;position:relative;overflow:hidden}.add input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:100px;cursor:pointer}.add input::file-selector-button{width:100%;height:100%;cursor:pointer}
 @media(min-width:860px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}}
 </style>
-<div class="top"><h1>I miei loop</h1><label class="add hot">Aggiungi<input id="file" type="file" multiple></label></div>
+<div class="top"><h1>I miei loop</h1><button id="pk">Tasca</button><label class="add hot">Aggiungi<input id="file" type="file" multiple></label></div>
 <p id="msg" role="status" hidden style="position:absolute;z-index:3;top:calc(84px + env(safe-area-inset-top));left:16px;right:16px;max-width:560px;margin:0;background:var(--up);border-radius:14px;padding:14px 16px;overflow-wrap:anywhere;box-shadow:0 10px 30px #0009"></p>
 <div class="cols">
 <section class="play" id="player">
@@ -73,6 +73,14 @@ li .del{background:var(--up);color:var(--ink);padding:8px 16px;margin-left:12px}
 <div class="row" style="padding:18px 0 6px"><button id="rm" aria-pressed="false">Togli canzoni</button><button id="copy" hidden>Salva una copia</button><button id="back" hidden>Rimetti quelle tolte</button></div>
 <p class="note" id="info"></p></section>
 </div></main>
+<style>
+#tasca{position:fixed;inset:0;z-index:20;background:#000;display:grid;grid-template-rows:1fr auto;justify-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#tasca .mid{align-self:center;text-align:center;padding:0 24px}
+#tasca h2{font-size:clamp(28px,8.5vw,46px);overflow-wrap:anywhere}
+#tasca p{color:var(--dim);margin:22px auto 0;max-width:20em}
+#out{--h:0;margin-bottom:calc(34px + env(safe-area-inset-bottom));min-height:54px;padding:12px 26px;background:linear-gradient(90deg,#6a6a73 calc(var(--h)*100%),#1a1a1d 0)}
+</style>
+<div id="tasca" role="dialog" aria-label="Modo tasca" hidden><div class="mid"><h2 id="tn"></h2><p id="tp"></p></div><button id="out">Tieni premuto per uscire</button></div>
 <script>
 {
 const $=i=>document.getElementById(i), X=.05;
@@ -80,7 +88,7 @@ const base=[];
 let mine=[],cur=null,rate=1,ctx,src=null,gain,pos=0,last=0,peaks=[],pre=[],draft=null,ask=null,turn=0;
 const cache=new Map();
 const ac=()=>{if(!ctx){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}ctx=new (window.AudioContext||webkitAudioContext)();gain=ctx.createGain();gain.connect(ctx.destination)}return ctx};
-let hide=0;const say=t=>{clearTimeout(hide);$('msg').textContent=t||'';$('msg').hidden=!t;if(t&&!/Non |…$/.test(t))hide=setTimeout(()=>say(''),7000)};$('msg').onclick=()=>say('');
+let hide=0,hop=0;const say=t=>{clearTimeout(hide);$('msg').textContent=t||'';$('msg').hidden=!t;if(t&&!/Non |…$/.test(t))hide=setTimeout(()=>say(''),7000)};$('msg').onclick=()=>say('');
 const sec=v=>v.toFixed(1).replace('.',',')+' s';
 /* memoria del dispositivo */
 const db=new Promise(r=>{try{const q=indexedDB.open('loop',1);q.onupgradeneeded=()=>q.result.createObjectStore('l',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=q.onblocked=()=>r(null);setTimeout(()=>r(null),2500)}catch{r(null)}});
@@ -100,12 +108,20 @@ const aac=buf=>{const v=new DataView(buf),u=new Uint8Array(buf),tag=o=>String.fr
  const out=[];let i=0,r=0;for(let c=0;c<nc&&i<N;c++){while(r+1<ns&&v.getUint32(sc.a+8+(r+1)*12)<=c+1)r++;let o=off(c);for(let k=v.getUint32(sc.a+12+r*12);k>0&&i<N;k--){const n=size(i++),L=n+7;out.push(new Uint8Array([255,241,pr<<6|fi<<2|ch>>2,(ch&3)<<6|L>>11,L>>3&255,(L&7)<<5|31,252]),u.subarray(o,o+n));o+=n}}
  return new Blob(out).arrayBuffer()};
 const decode=async b=>{try{return await native(b)}catch(x){try{return await native(await aac(b))}catch(y){throw Error((x&&x.message||x&&x.name||'errore')+' / '+y.message)}}};
+/* dove far ripartire un video intero: a tempo con la musica, con la fine che sfuma mentre l'inizio entra */
+const join=(buf,a,L)=>{if(L<7)return{L,F:0};const s=buf.sampleRate,f=buf.getChannelData(0),i0=a*s|0,h=s/200,N=Math.min(L*200,(f.length-i0)/h)|0,o=new Float32Array(N);let p=0,q=0;
+ for(let i=0;i<N;i++){let v=0,l=0;const z=i0+i*h|0;for(let k=z;k<z+h*2&&k<f.length;k+=2){const d=f[k]-l;l=f[k];v+=d*d+.15*f[k]*f[k]}v=Math.log(1e-5+v);o[i]=i>1?Math.max(0,v-(p+q)/2):0;q=p;p=v}
+ const sm=o.map((v,k)=>(o[k-2]||0)*.3+(o[k-1]||0)*.7+v+(o[k+1]||0)*.7+(o[k+2]||0)*.3),mu=sm.reduce((x,y)=>x+y,0)/N,R=Math.min(N-400,2200),ac=new Float32Array(Math.max(0,R));for(let k=0;k<N;k++)sm[k]-=mu;
+ for(let l=60;l<R;l++){let v=0,c=0,d=0;for(let k=0;k+l<N;k++){v+=sm[k]*sm[k+l];c+=sm[k]*sm[k];d+=sm[k+l]*sm[k+l]}ac[l]=v/Math.sqrt(c*d+1e-9)}
+ const at=t=>{const k=t*200,z=k|0;return z+1<R?ac[z]*(z+1-k)+ac[z+1]*(k-z):null};let T=.5,m=-9;
+ for(let t=.34;t<=.86;t+=.0004){let v=0,n=0;for(const k of[1,2,3,4,6,8,12,16,20,24]){const a=at(k*t);if(a!==null){v+=a;n++}}v=v/n-.03*Math.abs(Math.log2(t/.5));if(v>m){m=v;T=t}}
+ for(const g of[4,2,1]){const k=Math.floor((L-.7)/(g*T)),n=k*g*T;if(L-n<=2.4)return{L:n,F:Math.min(1,L-n-.02),T}}return{L:L-.8,F:.75,T}};
 /* prepara il giro (b) e, in b.head, l'entrata: dall'inizio del brano fino alla fine del primo giro */
-const cutLoop=(buf,a,L,ready,on)=>{const s=buf.sampleRate,C=buf.numberOfChannels;if(on){const h=buf.getChannelData(0);let k=0;while(k<h.length&&Math.abs(h[k])<=.03)k++;const d=k/s-on;if(d>.004&&d<.08)a+=d}const i=Math.round(a*s),n=Math.min(Math.round(L*s),buf.length-i),x=ready?0:Math.max(0,Math.min(Math.round(X*s),buf.length-i-n)),o=ac().createBuffer(C,n,s);
+const cutLoop=(buf,a,L,ready,on)=>{const s=buf.sampleRate,C=buf.numberOfChannels;if(on){const h=buf.getChannelData(0);let k=0;while(k<h.length&&Math.abs(h[k])<=.03)k++;const d=k/s-on;if(d>.004&&d<.08)a+=d}let W=X;if(ready){const j=join(buf,a,Math.min(L,buf.duration-a));L=j.L;W=j.F}const i=Math.round(a*s),n=Math.min(Math.round(L*s),buf.length-i),x=Math.max(0,Math.min(Math.round(W*s),buf.length-i-n)),o=ac().createBuffer(C,n,s);
  let z=Math.max(0,i-14*s|0);const f=buf.getChannelData(0);while(z<i&&Math.abs(f[z])<.004)z++;if(i-z<.4*s)z=i;const F=Math.min(Math.round(2.5*s),i-z+n);o.head=[];
  for(let c=0;c<C;c++){const d=buf.getChannelData(c),e=o.getChannelData(c);e.set(d.subarray(i,i+n));let pq=0,pp=1e-9,qq=1e-9;for(let k=0;k<x;k++){const p=d[i+n+k],q=d[i+k];pq+=p*q;pp+=p*p;qq+=q*q}const R=Math.max(0,pq/Math.sqrt(pp*qq));
   for(let k=0;k<x;k++){const t=k/x*Math.PI/2,g=Math.cos(t),h=Math.sin(t);e[k]=(d[i+n+k]*g+d[i+k]*h)/Math.sqrt(1+2*R*g*h)}
-  if(ready){const q=Math.round(.003*s);for(let k=0;k<q;k++){e[k]*=k/q;e[n-1-k]*=k/q}}const w=d.slice(z,i+n);if(ready){const q=Math.round(.003*s);for(let k=0;k<q;k++)w[w.length-1-k]*=k/q}for(let k=0;k<F;k++)w[k]*=Math.sin(k/F*Math.PI/2)**2;o.head.push(w)}
+  const w=d.slice(z,i+n);for(let k=0;k<F;k++)w[k]*=Math.sin(k/F*Math.PI/2)**2;o.head.push(w)}
  o.I=(i-z)/s;return o};
 const load=async l=>{if(!cache.has(l.id)){const raw=l.url?await(await fetch(l.url)).arrayBuffer():l.data;cache.set(l.id,cutLoop(await decode(raw),l.a,l.L,l.pronta,l.on))}return cache.get(l.id)};
 const lev=(d,n)=>{const w=d.length/n,o=[];for(let i=0;i<n;i++){let s=0,c=0;for(let k=i*w|0;k<(i+1)*w;k+=8){s+=d[k]*d[k];c++}o.push(Math.sqrt(s/c))}return o};
@@ -119,15 +135,17 @@ const speed=()=>{el.preservesPitch=el.webkitPreservesPitch=false;el.defaultPlayb
 const unlock=()=>{if(ok)return;ok=true;ac().resume();real=false;const b=ctx.createBuffer(1,441,44100);el.src=URL.createObjectURL(new Blob([wav(b).slice(0,4454)],{type:'audio/wav'}));el.play().catch(()=>{})};
 const live=()=>real&&!el.paused;
 /* poco prima della fine del file torna indietro di giri interi, cosi' l'entrata si sente solo quando fai partire tu */
-el.ontimeupdate=()=>{const b=cur&&cache.get(cur.id),E=el.duration;if(!live()||!b||!(E>0)||el.currentTime<E-3)return;const m=Math.floor((el.currentTime-b.I-b.duration)/b.duration);if(m>0)el.currentTime-=m*b.duration};
+el.onseeking=()=>{};
+el.ontimeupdate=()=>{const b=cur&&cache.get(cur.id),E=el.duration;if(!live()||!b||!(E>0))return;const L=b.duration,t=el.currentTime,H=b.I+L,back=()=>{const m=Math.floor((el.currentTime-H)/L);if(live()&&m>0)el.currentTime-=m*L};
+ if(t>E-3){clearTimeout(hop);hop=0;back()}else if(!hop&&t>E-2.3*L-3&&t>H+L){const n=H+Math.ceil((t-H)/L)*L-t;if(t+n<E-3)hop=setTimeout(()=>{hop=0;if(cur&&cache.get(cur.id)===b)back()},Math.max(0,(n+.35)/rate*1000))}};
 const play=async()=>{speed();if(el.paused&&el.currentTime>0)el.currentTime=0;try{await el.play()}catch(e){if(e.name!=='AbortError'&&cur&&cache.has(cur.id)&&!live())start(cache.get(cur.id))}
  try{navigator.mediaSession.metadata=new MediaMetadata({title:cur.name,artist:'I miei loop',artwork:[{src:new URL('icona-512.png',document.baseURI).href,sizes:'512x512',type:'image/png'}]});navigator.mediaSession.playbackState='playing'}catch{}};
-const stop=()=>{if(real)el.pause();if(src){tick();try{src.stop()}catch{}src=null}ui()};
+const stop=()=>{clearTimeout(hop);hop=0;if(real)el.pause();if(src){tick();try{src.stop()}catch{}src=null}ui()};
 const start=(b,from=0)=>{ac().resume();if(src)try{src.stop()}catch{}src=ctx.createBufferSource();src.buffer=b;src.loop=true;src.playbackRate.value=rate;gain.gain.cancelScheduledValues(0);gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(1,ctx.currentTime+(draft?.4:2.5));src.connect(gain);src.start(0,from%b.duration);pos=from%b.duration;last=ctx.currentTime;ui();requestAnimationFrame(frame)};
 const tick=()=>{const b=cur&&cache.get(cur.id);if(live()&&b&&!draft){pos=el.currentTime-b.I;if(pos>=0)pos%=b.duration;return}if(src){const n=ctx.currentTime;pos=(pos+(n-last)*rate)%src.buffer.duration;last=n}};
 const ui=()=>{const on=(!!src||live())&&!draft;$('ico').setAttribute('d',on?'M5 3h5v18H5zM14 3h5v18h-5z':'M7 3l14 9-14 9z');$('go').setAttribute('aria-label',on?'Ferma':'Ascolta');$('try').textContent=src&&draft?'Ferma':'Ascolta';
  document.querySelectorAll('#speed button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===rate))};
-const pick=async(l,play_)=>{const me=++turn;stop();if(play_)unlock();cur=l;pos=0;$('name').textContent=l.name;list();
+const pick=async(l,play_)=>{const me=++turn;stop();if(play_)unlock();cur=l;pos=0;$('name').textContent=$('tn').textContent=l.name;list();
  try{const b=await load(l);if(me!==turn)return;{const n=Math.round(b.duration*14),p=lev(b.getChannelData(0),n),q=Math.round(b.I*14),h=b.head[0],u=q?lev(h.subarray(0,h.length-b.length),q):[],m=Math.max(...p)||1;peaks=p.map(v=>v/m);pre=u.map(v=>Math.min(1,v/m))}pos=-b.I;arm(b);ring();if(play_)play();ready()}catch{if(me===turn)say('Non riesco ad aprire questo loop. Ricarica la pagina e riprova.')}};
 /* canzone accanto nella lista; le vicine sono gia' pronte, le altre si liberano per non pesare sul telefono */
 const near=d=>{const A=all(),i=cur?A.findIndex(l=>l.id===cur.id):-1;return A.length?A[(i+d+A.length)%A.length]:null};
@@ -240,11 +258,24 @@ $('go').onclick=()=>{if(src||live())stop();else if(cur){if(real&&cache.has(cur.i
 el.onplaying=()=>{ui();if(live())requestAnimationFrame(frame)};el.onpause=()=>{ui();try{if(real&&navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch{}};
 try{navigator.mediaSession.setActionHandler('play',()=>play());navigator.mediaSession.setActionHandler('pause',()=>stop());navigator.mediaSession.setActionHandler('nexttrack',()=>go(1));navigator.mediaSession.setActionHandler('previoustrack',()=>go(-1))}catch{}
 $('speed').onclick=e=>{const r=+e.target.dataset.r;if(!r)return;tick();rate=r;if(src)src.playbackRate.value=r;speed();ui()};
+/* gesti: scorri a sinistra o in su = avanti, a destra o in giu' = indietro, due tocchi = pausa */
+const flip=()=>src||live()?stop():cur&&(ok=true,real&&cache.has(cur.id)?play():pick(cur,true));
+const swipe=(box,full)=>{let x=0,y=0,id=null,tap=0;box.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;id=e.pointerId;x=e.clientX;y=e.clientY});
+ box.addEventListener('pointercancel',()=>id=null);
+ box.addEventListener('pointerup',e=>{if(e.pointerId!==id)return;id=null;const dx=e.clientX-x,dy=e.clientY-y,H=Math.abs(dx)>=Math.abs(dy),d=H?dx:dy;
+  if(Math.abs(d)>45&&(H||full)){tap=0;box.swiped=Date.now();go(d<0?1:-1);return}
+  if(full&&Math.abs(d)<16&&!e.target.closest('#out')){const n=Date.now();if(n-tap<420){tap=0;flip()}else tap=n}})};
+swipe($('player'),false);swipe($('tasca'),true);$('player').style.touchAction='pan-y';$('player').addEventListener('click',e=>{if(Date.now()-($('player').swiped||0)<350){e.stopPropagation();e.preventDefault()}},true);
+let lock=null;const wake=async()=>{try{lock=await navigator.wakeLock.request('screen');return true}catch{return false}};
+const pocket=async on=>{$('tasca').hidden=!on;document.documentElement.style.overflow=on?'hidden':'';if(!on){try{lock&&lock.release()}catch{}lock=null;return}$('tn').textContent=cur?cur.name:'Nessuna canzone';if(cur&&!src&&!live())flip();const w=await wake();$('tp').textContent='Scorri ovunque per cambiare canzone. Due tocchi per la pausa.'+(w?'':' Lo schermo può spegnersi da solo: in quel caso usa le frecce o le cuffie.')};
+$('pk').onclick=()=>pocket(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('tasca').hidden)wake()});$('tasca').addEventListener('contextmenu',e=>e.preventDefault());
+{let t=0,h=0;const end=()=>{cancelAnimationFrame(h);t=0;$('out').style.setProperty('--h',0)},step=()=>{const k=(performance.now()-t)/900;$('out').style.setProperty('--h',Math.min(1,k));if(k>=1){end();pocket(false)}else h=requestAnimationFrame(step)};
+ $('out').addEventListener('pointerdown',()=>{t=performance.now();step()});for(const k of['pointerup','pointerleave','pointercancel'])$('out').addEventListener(k,end);$('out').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')pocket(false)}}
 const home=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true,ios=/iPhone|iPad/.test(navigator.userAgent);let pronta=false;
 const info=()=>{$('info').textContent=!home&&ios?'Prima di aggiungere le canzoni: tocca Condividi, poi “Aggiungi alla schermata Home”, e apri l’app dall’icona nuova. Le canzoni che carichi qui nel browser non passano nell’icona.':!mine.length?'Tocca “Aggiungi” e scegli il file delle canzoni, oppure un video dalla galleria.':(pronta?'Pronta: funziona anche senza internet. ':'')+'Le canzoni restano solo su questo telefono.'};
 if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>{pronta=true;info()});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!live()&&!src&&!draft)location.reload()})}
 addEventListener('resize',()=>draft?wave():ring());
-window.__el=el;window.__t=()=>({L0:cur&&cache.get(cur.id)?.duration,mine:mine.map(m=>[m.name,m.a,m.L]),draft:draft&&{a:draft.a,L:draft.L},cur:cur&&cur.name,on:!!src||live(),web:!!src,t:el.currentTime,d:el.duration,rate:el.playbackRate,I:cur&&cache.get(cur.id)?.I,pos,n:mine.length});
+window.__el=el;window.__t=()=>({L0:cur&&cache.get(cur.id)?.duration,J:(l=>{const b=cache.get(l.id);return b&&[l.name,l.L,b.duration]})(cur||{}),mine:mine.map(m=>[m.name,m.a,m.L]),draft:draft&&{a:draft.a,L:draft.L},cur:cur&&cur.name,on:!!src||live(),web:!!src,t:el.currentTime,d:el.duration,rate:el.playbackRate,I:cur&&cache.get(cur.id)?.I,pos,n:mine.length});
 (async()=>{ui();try{mine=(await tx('readonly',s=>s.getAll())).sort(ord)}catch{}const n=all()[0];n?pick(n,false):empty()})();
 }
 </script></body></html>
