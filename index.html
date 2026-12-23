@@ -255,6 +255,7 @@ $('copy').onclick=async()=>{const t=new Date(),n='Copia loop '+t.getFullYear()+'
 const cut=async buf=>{const D=buf.duration;if(D>300)return{a:0,L:60,pronta:1};const s=buf.sampleRate,f=buf.getChannelData(0),h=s*.01|0,m=f.length/h|0,e=new Float32Array(m);for(let i=0;i<m;i++){let v=0;for(let k=i*h;k<(i+1)*h;k++)v+=f[k]*f[k];e[i]=Math.sqrt(v/h)}
  const M=[...e].filter(v=>v>.002).sort((a,b)=>a-b),md=M[M.length>>1]||0,av=(a,b)=>{let v=0;for(let k=a;k<b;k++)v+=e[k];return v/(b-a)};let J=m;
  for(let i=Math.max(201,m-450);i<m-30;i++){const p=av(i-6,i-1),q=av(i,i+15);if(p<.75*md&&q>1.7*md&&q>4*p&&av(i,i+30)>.13){J=i-1;break}}
+ if(J===m)for(let i=Math.max(201,m-600);i<m-140;i++){const q=av(i,i+15);if(q>.15&&q>8*av(i-4,i-1)+.02&&av(i+130,m)<.002){J=i-8;break}}
  let b=J,a=0;while(b>100&&e[b-1]<.0025)b--;while(a<b-100&&e[a]<.0015)a++;return{a:a*h/s,L:(b-a)*h/s,pronta:1}};
 $('file').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;stop();const bad=[];let done=0,first=null,kept=true;
  for(const f of fs){say(fs.length>1?`Preparo la canzone ${done+bad.length+1} di ${fs.length}…`:'Preparo la canzone…');
